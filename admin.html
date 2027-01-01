@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data: https://raw.githubusercontent.com">
+  <title>Administrasjon — Shadertoy-eksempler</title>
+  <link rel="icon" href="assets/img/logo.svg">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body>
+  <div id="login" class="login">
+    <form id="login-form" class="about-dialog">
+      <div class="about-header"><h2>Administrasjon</h2></div>
+      <label class="record-field">Brukernavn<input id="login-user" class="field" autocomplete="username" required></label>
+      <label class="record-field">Passord<input id="login-password" class="field" type="password" autocomplete="current-password" required></label>
+      <label id="token-field" class="record-field">GitHub-nøkkel<input id="login-token" class="field" type="password" autocomplete="off"></label>
+      <p id="token-hint">Lag en «fine-grained token» for MetaGLSL3/shaders med <em>Contents: Read and write</em>. Den lagres bare i denne nettleseren. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Lag nøkkel</a></p>
+      <p id="login-error" class="login-error" role="alert" hidden></p>
+      <button class="btn btn-primary">Logg inn</button>
+      <button id="btn-forget" type="button" class="btn" hidden>Glem nøkkelen</button>
+    </form>
+  </div>
+
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="project">
+        <img class="project-thumb" src="assets/img/logo.svg" alt="">
+        <div class="project-text">
+          <h1 class="current-title">Administrasjon</h1>
+          <span id="pending" class="current-category"></span>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-new" class="btn">Ny shader</button>
+        <button id="btn-import" class="btn">Importer</button>
+        <input id="import-input" type="file" accept=".json,application/json" multiple hidden>
+      </div>
+      <div class="actions">
+        <button id="btn-discard" class="btn" disabled>Forkast</button>
+        <button id="btn-publish" class="btn btn-primary" disabled>Publiser</button>
+        <button id="btn-logout" class="btn">Logg ut</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <input id="search" class="field" type="search" placeholder="Søk etter en shader" aria-label="Søk etter en shader">
+          <select id="filter" class="field" aria-label="Kategori"></select>
+          <div class="category-actions">
+            <button id="btn-cat-new" class="btn">Ny</button>
+            <button id="btn-cat-rename" class="btn">Gi nytt navn</button>
+            <button id="btn-cat-delete" class="btn">Slett</button>
+          </div>
+        </div>
+        <ul id="list" class="admin-list"></ul>
+      </aside>
+
+      <section class="editor-panel">
+        <div class="editor-header">
+          <div id="pass-tabs" class="tabs" role="tablist"></div>
+        </div>
+        <textarea id="code" class="code-edit" spellcheck="false" aria-label="GLSL-kode" disabled></textarea>
+      </section>
+
+      <section class="viewport-panel">
+        <div class="viewport-frame">
+          <canvas id="preview" width="800" height="450"></canvas>
+          <pre id="preview-error" class="viewport-error" hidden></pre>
+        </div>
+        <fieldset id="properties" class="properties" disabled>
+          <label class="record-field">Navn<input id="prop-name" class="field" maxlength="80"></label>
+          <label class="record-field">Forfatter<input id="prop-author" class="field" maxlength="80"></label>
+          <label class="record-field">Kategori<select id="prop-category" class="field"></select></label>
+          <button id="btn-delete" type="button" class="btn">Slett shaderen</button>
+        </fieldset>
+      </section>
+    </div>
+
+    <footer class="statusbar">
+      <span id="status">Klar</span>
+      <span class="spacer"></span>
+      <span id="count"></span>
+    </footer>
+  </div>
+
+  <dialog id="dialog" class="about-dialog">
+    <form method="dialog">
+      <p id="dialog-text" class="about-name"></p>
+      <input id="dialog-input" class="field" maxlength="40" autocomplete="off" aria-labelledby="dialog-text">
+      <div class="dialog-actions">
+        <button id="dialog-ok" class="btn btn-primary" value="ok">OK</button>
+        <button class="btn" value="cancel" formnovalidate>Avbryt</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="assets/js/glsl.js"></script>
+  <script src="assets/js/runtime.js"></script>
+  <script src="assets/js/categories.js"></script>
+  <script src="assets/js/github.js"></script>
+  <script src="assets/js/admin.js"></script>
+</body>
+</html>

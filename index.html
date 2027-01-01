@@ -28,9 +28,6 @@
 
       <div class="actions">
         <button id="btn-about" class="icon-btn" aria-label="Om" title="Om" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
-        <button id="btn-delete" class="icon-btn danger" aria-label="Slett denne shaderen" title="Slett denne shaderen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
-        <button id="btn-import" class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 14v5h14v-5"/></svg><span>Importer</span></button>
-        <input id="import-input" type="file" accept=".json,application/json" multiple hidden>
         <button id="btn-record" class="btn btn-primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg><span>Eksporter</span></button>
       </div>
     </header>
@@ -39,10 +36,8 @@
       <aside id="sidebar" class="sidebar">
         <div class="sidebar-header">
           <input id="search-input" class="field" type="search" placeholder="Søk etter en shader" aria-label="Søk etter en shader">
-          <button id="btn-new-category" class="btn">+ Ny kategori</button>
         </div>
         <nav id="category-list" class="category-list"></nav>
-        <button id="btn-restore" class="btn restore" hidden></button>
       </aside>
 
       <section id="gallery" class="gallery">
@@ -68,7 +63,7 @@
       <section class="viewport-panel">
         <div id="viewport-frame" class="viewport-frame">
           <canvas id="shader-canvas" width="800" height="450" hidden></canvas>
-          <div id="viewport-placeholder" class="viewport-placeholder">Velg en shader, eller slipp en Shadertoy-.json-fil her.</div>
+          <div id="viewport-placeholder" class="viewport-placeholder">Velg en shader.</div>
           <pre id="viewport-error" class="viewport-error" hidden></pre>
         </div>
         <div class="transport">
@@ -83,7 +78,6 @@
             <button id="btn-full" class="icon-btn" aria-label="Fullskjerm" title="Fullskjerm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
           </div>
         </div>
-        <label id="move-field" class="move-field" hidden>Kategori <select id="move-select"></select></label>
         <p id="current-info" class="current-info"></p>
       </section>
     </div>
@@ -97,7 +91,6 @@
     </footer>
   </div>
 
-  <div id="drop-zone" class="drop-zone" hidden>Slipp Shadertoy-.json-filene dine her</div>
   <div id="toast" class="toast" role="status" hidden></div>
 
   <div id="about-overlay" class="about-overlay" hidden>
@@ -112,17 +105,6 @@
       <p>Nettsted: <a href="https://metaglsl3.github.io/shaders" target="_blank" rel="noopener">metaglsl3.github.io/shaders</a></p>
     </div>
   </div>
-
-  <dialog id="dialog" class="about-dialog">
-    <form method="dialog">
-      <p id="dialog-text" class="about-name"></p>
-      <input id="dialog-input" class="field" maxlength="40" autocomplete="off" aria-labelledby="dialog-text">
-      <div class="dialog-actions">
-        <button id="dialog-ok" class="btn btn-primary" value="ok">OK</button>
-        <button class="btn" value="cancel" formnovalidate>Avbryt</button>
-      </div>
-    </form>
-  </dialog>
 
   <div id="record-overlay" class="about-overlay" hidden>
     <div class="about-dialog" role="dialog" aria-modal="true" aria-labelledby="record-title">
@@ -154,9 +136,7 @@
       </div>
     </div>
   </div>
-  <script src="assets/js/glsl.js"></script>
   <script src="assets/js/runtime.js"></script>
-  <script src="assets/js/store.js"></script>
   <script src="assets/js/video-export.js"></script>
   <script src="assets/js/categories.js"></script>
   <script src="assets/js/app.js"></script>

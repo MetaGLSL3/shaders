@@ -1,8 +1,4 @@
 (function () {
-  const IMPORTED = Categories.IMPORTED;
-  const DRAG_TYPE = 'application/x-shader-id';
-  const THUMB_PREFIX = 'shadertoy-thumb-';
-
   const $ = (id) => document.getElementById(id);
   const el = {
     sidebar: $('sidebar'), search: $('search-input'), list: $('category-list'), count: $('shader-count'),
@@ -10,11 +6,7 @@
     placeholder: $('viewport-placeholder'), error: $('viewport-error'), stats: $('stats'),
     tabs: $('pass-tabs'), gutter: $('code-gutter'), code: $('code-view'), codeScroll: $('code-scroll'),
     copy: $('btn-copy'), play: $('btn-play'), pause: $('btn-pause'), reset: $('btn-reset'),
-    record: $('btn-record'), remove: $('btn-delete'), restore: $('btn-restore'),
-    audio: $('btn-audio'), audioInput: $('audio-input'),
-    importButton: $('btn-import'), importInput: $('import-input'), toast: $('toast'), drop: $('drop-zone'),
-    moveField: $('move-field'), move: $('move-select'), newCategory: $('btn-new-category'),
-    dialog: $('dialog'), dialogText: $('dialog-text'), dialogInput: $('dialog-input'), dialogOk: $('dialog-ok'),
+    record: $('btn-record'), audio: $('btn-audio'), audioInput: $('audio-input'), toast: $('toast'),
     status: $('status'), thumb: $('project-thumb'), category: $('current-category'),
     gallerySearch: $('gallery-search'), chips: $('chips'), grid: $('gallery-grid'), frame: $('viewport-frame'),
     aboutOverlay: $('about-overlay'), recordOverlay: $('record-overlay'),
@@ -31,8 +23,6 @@
   }
 
   let bundled = [];
-  let imported = [];
-  let hidden = ShaderStore.hidden();
   let current = null;
   let currentPass = 0;
   let request = 0;
@@ -53,27 +43,7 @@
     toast.timer = setTimeout(() => { el.toast.hidden = true; }, 6000);
   }
 
-  function label(entry) {
-    if (entry.imported) return entry.title;
-    if (entry.num) return `${Categories.name(entry.category)} ${entry.num}`;
-    return Categories.title(entry.id, entry.title);
-  }
-
-  function ask(text, options) {
-    const opts = options || {};
-    el.dialogText.textContent = text;
-    el.dialogInput.hidden = !opts.input;
-    el.dialogInput.value = '';
-    el.dialogOk.textContent = opts.ok || 'OK';
-    el.dialog.returnValue = '';
-    el.dialog.showModal();
-    return new Promise(resolve => {
-      el.dialog.addEventListener('close', () => {
-        const accepted = el.dialog.returnValue === 'ok';
-        resolve(accepted ? (opts.input ? el.dialogInput.value.trim() : true) : null);
-      }, { once: true });
-    });
-  }
+  const label = Categories.label;
 
   function warningsFor(shader) {
     const list = new Set();
@@ -86,84 +56,9 @@
     return [...list];
   }
 
-  async function createCategory() {
-    const name = await ask('Navn på den nye kategorien', { input: true, ok: 'Opprett' });
-    if (!name) return;
-    if (!Categories.add(name)) return toast('Denne kategorien finnes allerede.');
-    renderSidebar();
-    const group = el.list.querySelector(`[data-category="${CSS.escape(Categories.key(name))}"]`);
-    if (group) {
-      group.classList.remove('collapsed');
-      group.scrollIntoView({ block: 'nearest' });
-    }
-    updateMoveSelect();
-  }
-
-  async function deleteCategory(key) {
-    const name = Categories.name(key);
-    if (!await ask(`Slette kategorien «${name}»? Shaderne flyttes tilbake dit de kom fra.`, { ok: 'Slett' })) return;
-    Categories.remove(key);
-    renderSidebar();
-    updateMoveSelect();
-  }
-
-  function moveShader(id, key) {
-    const entry = imported.find(e => e.id === id) || bundled.find(e => e.id === id);
-    if (!entry || categoryOf(entry) === key || !Categories.accepts(entry, key)) return;
-    Categories.move(entry, key);
-    renderSidebar();
-    updateMoveSelect();
-    if (current && current.id === id) el.category.textContent = Categories.name(key);
-    toast(`«${label(entry)}» er flyttet til ${Categories.name(key)}.`);
-  }
-
-  function updateMoveSelect() {
-    el.moveField.hidden = !current;
-    if (!current) return;
-    el.move.replaceChildren(...categoryKeys().filter(key => Categories.accepts(current, key)).map(key => {
-      const option = node('option', '', Categories.name(key));
-      option.value = key;
-      return option;
-    }));
-    el.move.value = categoryOf(current);
-  }
-
   function categoryKeys() {
-    const custom = Categories.custom();
-    const used = new Set([...bundled.map(e => e.category), ...visibleShaders().map(categoryOf)]);
-    const byName = (a, b) => Categories.name(a).localeCompare(Categories.name(b), 'nb');
-    const others = [...used].filter(k => k !== IMPORTED && !custom.includes(k)).sort(byName);
-    return [...(imported.length ? [IMPORTED] : []), ...custom.sort(byName), ...others];
-  }
-
-  function dropKey(target) {
-    const holder = target.closest('.category-group, .chip');
-    return holder ? holder.dataset.category : '';
-  }
-
-  function bindDragAndDrop(container) {
-    let marked = null;
-    const mark = (element) => {
-      if (marked === element) return;
-      if (marked) marked.classList.remove('drop-target');
-      marked = element;
-      if (marked) marked.classList.add('drop-target');
-    };
-    container.addEventListener('dragover', (e) => {
-      if (!e.dataTransfer.types.includes(DRAG_TYPE) || !dropKey(e.target)) return mark(null);
-      e.preventDefault();
-      mark(e.target.closest('.category-group, .chip'));
-    });
-    container.addEventListener('dragleave', (e) => { if (!container.contains(e.relatedTarget)) mark(null); });
-    container.addEventListener('drop', (e) => {
-      const id = e.dataTransfer.getData(DRAG_TYPE);
-      const key = dropKey(e.target);
-      mark(null);
-      if (!id || !key) return;
-      e.preventDefault();
-      moveShader(id, key);
-    });
-    document.addEventListener('dragend', () => mark(null));
+    const used = new Set(bundled.map(e => e.category));
+    return Categories.sorted().map(c => c.key).filter(key => used.has(key));
   }
 
   function node(tag, className, text) {
@@ -174,7 +69,6 @@
   }
 
   function thumbSource(entry) {
-    if (entry.imported) return storageGet(THUMB_PREFIX + entry.id);
     return entry.unsupported ? null : `data/thumbs/${encodeURIComponent(entry.id)}.jpg`;
   }
 
@@ -193,11 +87,6 @@
     const button = node('button', 'card');
     button.dataset.id = entry.id;
     button.title = label(entry);
-    button.draggable = true;
-    button.addEventListener('dragstart', (e) => {
-      e.dataTransfer.setData(DRAG_TYPE, entry.id);
-      e.dataTransfer.effectAllowed = 'move';
-    });
     const thumb = node('span', 'card-thumb');
     const src = thumbSource(entry);
     if (src) fillThumb(thumb, src);
@@ -210,20 +99,11 @@
     const li = node('li', 'shader-item');
     const button = buildCard(entry);
     li.append(button);
-    items.set(entry.id, { li, button, haystack: `${label(entry)} ${entry.num || ''} ${Categories.name(categoryOf(entry))}`.toLowerCase() });
+    items.set(entry.id, { li, button, haystack: `${label(entry)} ${entry.num || ''} ${Categories.name(entry.category)}`.toLowerCase() });
     return li;
   }
 
-  function visibleShaders() {
-    return [...imported, ...bundled.filter(s => !hidden.has(s.id))];
-  }
-
-  function categoryOf(entry) {
-    return Categories.of(entry);
-  }
-
   function renderGallery() {
-    const all = visibleShaders();
     const categories = categoryKeys();
     if (chip && !categories.includes(chip)) chip = '';
     el.chips.replaceChildren(...['', ...categories].map(category => {
@@ -233,8 +113,8 @@
       return button;
     }));
     const filter = el.gallerySearch.value.trim().toLowerCase();
-    el.grid.replaceChildren(...all
-      .filter(e => (!chip || categoryOf(e) === chip) && `${label(e)} ${e.num || ''} ${Categories.name(categoryOf(e))}`.toLowerCase().includes(filter))
+    el.grid.replaceChildren(...bundled
+      .filter(e => (!chip || e.category === chip) && `${label(e)} ${e.num || ''} ${Categories.name(e.category)}`.toLowerCase().includes(filter))
       .map(buildCard));
   }
 
@@ -255,31 +135,24 @@
 
     const names = categoryKeys();
     const groups = new Map(names.map(key => [key, []]));
-    for (const entry of visibleShaders()) groups.get(categoryOf(entry)).push(entry);
+    for (const entry of bundled) if (groups.has(entry.category)) groups.get(entry.category).push(entry);
 
     const fragment = document.createDocumentFragment();
     for (const category of names) {
       const group = node('div', 'category-group');
       group.dataset.category = category;
-      if (first ? category !== IMPORTED && !Categories.isCustom(category) && category !== (names.find(k => k !== IMPORTED && !Categories.isCustom(k))) : collapsed.has(category)) group.classList.add('collapsed');
+      if (first ? category !== names[0] : collapsed.has(category)) group.classList.add('collapsed');
       const head = node('div', 'category-head');
       const header = node('button', 'category-header');
       header.append(node('span', '', Categories.name(category)), node('span', 'category-count'));
       head.append(header);
-      if (Categories.isCustom(category)) {
-        const remove = node('button', 'category-delete', '×');
-        remove.title = remove.ariaLabel = 'Slett kategorien';
-        head.append(remove);
-      }
       const list = node('ul', 'shader-list');
       list.append(...groups.get(category).map(buildItem));
-      group.append(head, list, node('p', 'category-empty', 'Dra shadere hit'));
+      group.append(head, list);
       fragment.append(group);
     }
     el.list.replaceChildren(fragment);
 
-    el.restore.hidden = hidden.size === 0;
-    el.restore.textContent = `Gjenopprett slettede (${hidden.size})`;
     applyFilter();
     markActive();
     if (document.body.dataset.mode === 'gallery') renderGallery();
@@ -293,7 +166,6 @@
     for (const group of el.list.children) {
       const count = group.querySelectorAll('.shader-item:not([hidden])').length;
       group.hidden = !!filter && count === 0;
-      group.classList.toggle('empty', count === 0);
       group.querySelector('.category-count').textContent = count;
       total += count;
     }
@@ -312,7 +184,7 @@
 
   function fetchShader(id) {
     if (!cache.has(id)) {
-      const promise = fetch(`data/shaders/${encodeURIComponent(id)}.json`).then(res => {
+      const promise = fetch(`data/shaders/${encodeURIComponent(id)}.json`, { cache: 'no-cache' }).then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
       });
@@ -354,7 +226,6 @@
     if (runtime) runtime.unload();
     el.title.textContent = 'Shadertoy-eksempler';
     el.category.textContent = 'Bibliotek';
-    el.moveField.hidden = true;
     el.thumb.src = 'assets/img/logo.svg';
     el.status.textContent = 'Klar';
     el.info.textContent = '';
@@ -366,7 +237,6 @@
     el.placeholder.hidden = false;
     el.canvas.hidden = true;
     el.copy.disabled = true;
-    el.remove.disabled = true;
     el.audio.hidden = true;
     setPlayback(false);
     markActive();
@@ -386,18 +256,16 @@
   }
 
   async function select(id, fromHash) {
-    const entry = imported.find(e => e.id === id) || bundled.find(e => e.id === id);
+    const entry = bundled.find(e => e.id === id);
     if (!entry || recording) return;
     const ticket = ++request;
     let shader = entry;
     try {
-      if (!entry.imported) {
-        const data = await fetchShader(id);
-        shader = Object.assign({}, entry, data, {
-          common: '',
-          passes: [{ name: 'Image', type: 'image', code: data.source, inputs: [] }]
-        });
-      }
+      const data = await fetchShader(id);
+      shader = Object.assign({}, data, entry, {
+        common: data.common || '',
+        passes: data.passes || [{ name: 'Image', type: 'image', code: data.source, inputs: [] }]
+      });
     } catch (err) {
       if (ticket === request) toast(`Kunne ikke laste inn: ${err.message}`);
       return;
@@ -408,12 +276,11 @@
     if (!fromHash && location.hash !== `#/${id}`) history.pushState(null, '', `#/${id}`);
     el.sidebar.classList.remove('open');
     el.title.textContent = label(shader);
-    el.category.textContent = Categories.name(categoryOf(shader));
+    el.category.textContent = Categories.name(shader.category);
     el.thumb.src = thumbSource(shader) || 'assets/img/logo.svg';
     el.status.textContent = 'Klar';
     el.info.textContent = [shader.author && `av ${shader.author}`, ...warningsFor(shader)].filter(Boolean).join(' · ');
     el.copy.disabled = false;
-    el.remove.disabled = false;
     el.audio.hidden = !shader.passes.some(p => p.inputs.some(i => /music|mic/.test(i.kind)));
     el.tabs.replaceChildren(...sources(shader).map((s, i) => {
       const tab = node('button', 'tab', s.name);
@@ -423,7 +290,6 @@
     }));
     showPass(sources(shader).length - 1);
     render(shader);
-    updateMoveSelect();
     markActive();
   }
 
@@ -440,69 +306,6 @@
       return showError(err.message || String(err));
     }
     setPlayback(true);
-    if (shader.imported && !storageGet(THUMB_PREFIX + shader.id)) {
-      runtime.afterFrame = () => {
-        if (runtime.elapsed < 0.5) return;
-        runtime.afterFrame = null;
-        const small = document.createElement('canvas');
-        small.width = 192;
-        small.height = 108;
-        small.getContext('2d').drawImage(el.canvas, 0, 0, 192, 108);
-        const url = small.toDataURL('image/jpeg', 0.7);
-        try { localStorage.setItem(THUMB_PREFIX + shader.id, url); } catch (err) { console.warn(err); }
-        for (const button of document.querySelectorAll(`.card[data-id="${shader.id}"]`)) fillThumb(button.firstChild, url);
-        if (current === shader) el.thumb.src = url;
-      };
-    }
-  }
-
-  async function importFiles(files) {
-    let first = null;
-    let count = 0;
-    const errors = [];
-    for (const file of files) {
-      try {
-        for (const shader of Glsl.parseShadertoyFile(await file.text())) {
-          await ShaderStore.put(shader);
-          try { localStorage.removeItem(THUMB_PREFIX + shader.id); } catch (err) { console.warn(err); }
-          imported = imported.filter(s => s.id !== shader.id);
-          imported.unshift(shader);
-          first = first || shader;
-          count++;
-        }
-      } catch (err) {
-        errors.push(`${file.name}: ${err instanceof SyntaxError ? 'Ugyldig JSON-fil.' : err.message}`);
-      }
-    }
-    el.search.value = '';
-    renderSidebar();
-    toast([count ? `${count} ${count === 1 ? 'shader' : 'shadere'} importert.` : '', ...errors].filter(Boolean).join('\n'));
-    if (first) await select(first.id);
-  }
-
-  async function removeCurrent() {
-    const shader = current;
-    if (!shader || recording) return;
-    const question = shader.imported
-      ? `Slette «${shader.title}» permanent fra denne nettleseren?`
-      : `Fjerne «${label(shader)}» fra listen? Du kan gjenopprette den senere.`;
-    if (!await ask(question, { ok: 'Slett' })) return;
-    try {
-      if (shader.imported) {
-        await ShaderStore.remove(shader.id);
-        imported = imported.filter(s => s.id !== shader.id);
-        localStorage.removeItem(THUMB_PREFIX + shader.id);
-        Categories.forget(shader.id);
-      } else {
-        hidden.add(shader.id);
-        ShaderStore.setHidden(hidden);
-      }
-    } catch (err) {
-      return toast(`Kunne ikke slette: ${err.message}`);
-    }
-    history.pushState(null, '', location.pathname + location.search);
-    clearSelection();
-    renderSidebar();
   }
 
   async function startRecording() {
@@ -551,12 +354,7 @@
 
   function bind() {
     el.search.addEventListener('input', applyFilter);
-    el.newCategory.addEventListener('click', createCategory);
-    el.move.addEventListener('change', () => current && moveShader(current.id, el.move.value));
-    bindDragAndDrop(el.list);
-    bindDragAndDrop(el.chips);
     el.list.addEventListener('click', (e) => {
-      if (e.target.closest('.category-delete')) return deleteCategory(e.target.closest('.category-group').dataset.category);
       const header = e.target.closest('.category-header');
       if (header) return header.closest('.category-group').classList.toggle('collapsed');
       const button = e.target.closest('.card');
@@ -586,31 +384,6 @@
       if (button && bundled.some(s => s.id === button.dataset.id)) fetchShader(button.dataset.id).catch(() => {});
     });
     $('sidebar-toggle').addEventListener('click', () => el.sidebar.classList.toggle('open'));
-
-    el.importButton.addEventListener('click', () => el.importInput.click());
-    el.importInput.addEventListener('change', async () => {
-      await importFiles([...el.importInput.files]);
-      el.importInput.value = '';
-    });
-    let depth = 0;
-    const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-    window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; el.drop.hidden = false; } });
-    window.addEventListener('dragleave', (e) => { if (hasFiles(e) && --depth <= 0) el.drop.hidden = true; });
-    window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
-    window.addEventListener('drop', (e) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      depth = 0;
-      el.drop.hidden = true;
-      importFiles([...e.dataTransfer.files]);
-    });
-
-    el.remove.addEventListener('click', removeCurrent);
-    el.restore.addEventListener('click', () => {
-      hidden = new Set();
-      ShaderStore.setHidden(hidden);
-      renderSidebar();
-    });
 
     el.copy.addEventListener('click', async () => {
       try {
@@ -660,14 +433,16 @@
       const info = runtime.gl.getExtension('WEBGL_debug_renderer_info');
       $('gpu').textContent = info ? runtime.gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'WebGL2';
     }
-    const [index, stored] = await Promise.all([
-      fetch('data/shaders.json').then(res => res.json()).catch(() => { toast('Fant ikke listen over shadere.'); return []; }),
-      ShaderStore.all().catch(() => { toast('Lagring er ikke tilgjengelig: importerte shadere blir ikke tatt vare på.'); return []; })
-    ]);
-    bundled = index;
-    imported = stored.sort((a, b) => b.createdAt - a.createdAt);
+    const load = (url) => fetch(url, { cache: 'no-cache' }).then(res => res.json());
+    try {
+      const [index, categories] = await Promise.all([load('data/shaders.json'), load('data/categories.json')]);
+      Categories.set(categories);
+      bundled = index;
+    } catch (err) {
+      toast('Fant ikke listen over shadere.');
+    }
     renderSidebar();
-    const id = idFromHash() || (bundled.find(s => !hidden.has(s.id) && !s.unsupported) || {}).id;
+    const id = idFromHash() || (bundled.find(s => !s.unsupported) || {}).id;
     if (id) select(id, true);
   }
 

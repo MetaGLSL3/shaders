@@ -49,25 +49,15 @@ Noen få shadere kan ikke vises i nettleseren. De er merket **Ingen visning**, m
 
 Videoen lages i nettleseren din. Ved første eksport lastes det ned omtrent 30 MB, og lange videoer tar tid.
 
-## Importere egne shadere
-
-Trykk **Importer**, eller dra en Shadertoy-`.json`-fil inn i vinduet. Shaderen legges i kategorien **Importerte**.
-
-## Organisere biblioteket
-
-- Lag egne kategorier med **+ Ny kategori**.
-- Flytt en shader ved å dra den til en annen kategori, eller velg i listen **Kategori** under bildet.
-- Søppelbøtten fjerner en shader fra listen. Innebygde shadere kan hentes tilbake med **Gjenopprett slettede**. Importerte shadere slettes permanent.
-
 ## Dele en shader
 
 Hver shader har sin egen adresse. Kopier adressen fra nettleseren, for eksempel:
 
 <https://metaglsl3.github.io/shaders/#/001>
 
-## Personvern og lagring
+## Personvern
 
-Importerte shadere, egne kategorier og andre valg lagres bare i nettleseren din. De sendes ikke til noen server, og de forsvinner hvis du sletter nettleserdataene.
+Du kan se, kopiere og eksportere, men ikke endre innholdet på nettstedet. Nettstedet lagrer bare hvilken visning du sist brukte, og det skjer i din egen nettleser.
 
 ## Kontakt
 

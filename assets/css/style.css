@@ -198,12 +198,6 @@ body[data-mode="render"] .toolbar { background: var(--panel); }
 .sidebar-header { display: flex; flex-direction: column; gap: 8px; }
 .sidebar-header .btn { height: 30px; flex-shrink: 0; }
 .category-head { display: flex; align-items: center; }
-.category-delete { padding: 4px 6px; margin-left: 6px; background: none; border: 0; color: var(--text-dim); font-size: 16px; }
-.category-delete:hover { color: var(--danger); }
-.category-empty { display: none; margin: 0 0 8px; padding: 14px; border: 1px dashed var(--border); border-radius: 8px; color: var(--text-dim); font-size: 11px; text-align: center; }
-.category-group.empty:not(.collapsed) .category-empty { display: block; }
-.drop-target { outline: 2px dashed var(--cream); outline-offset: -2px; border-radius: 10px; }
-.chip.drop-target { border-radius: 15px; }
 .move-field { display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; color: var(--text-dim); }
 .move-field select { flex: 1; min-width: 0; height: 32px; padding: 0 8px; background: var(--sunken); border: 0; border-radius: 8px; color: var(--text); font: inherit; }
 dialog.about-dialog { color: var(--text); }

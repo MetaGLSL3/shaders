@@ -56,6 +56,11 @@ function buildEntry(dir, file, category) {
   };
 }
 
+if (fs.existsSync(path.join(dataDir, 'categories.json')) && !process.argv.includes('--force')) {
+  console.error('data/ is now managed by admin.html. Use --force to overwrite it.');
+  process.exit(1);
+}
+
 const entries = [
   ...listGlslFiles(rootDir).map(f => buildEntry(rootDir, f, DEFAULT_CATEGORY)),
   ...listDirs().flatMap(category => {
