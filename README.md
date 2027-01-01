@@ -61,6 +61,6 @@ Du kan se, kopiere og eksportere, men ikke endre innholdet på nettstedet. Netts
 
 ## Kontakt
 
-Spørsmål og tilbakemeldinger: <sandefjord.development@proton.me>
+Spørsmål og tilbakemeldinger: <metaglsl@proton.me>
 
-Copyright © 2026 Patrick JAILLET. Alle rettigheter forbeholdt.
+Copyright © 2026 MetaGLSL. Alle rettigheter forbeholdt.
