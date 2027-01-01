@@ -9,6 +9,7 @@ const out = path.join(root, 'data', 'thumbs');
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage();
   await page.setContent('<canvas width="192" height="108"></canvas>');
+  await page.addScriptTag({ path: path.join(root, 'assets/js/media.js') });
   await page.addScriptTag({ path: path.join(root, 'assets/js/runtime.js') });
   await page.evaluate(() => { window.runtime = new ShaderToyRuntime(document.querySelector('canvas')); });
   fs.mkdirSync(out, { recursive: true });

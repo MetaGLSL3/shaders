@@ -29,7 +29,7 @@ Bruk søkefeltet til å finne en shader etter navn, nummer eller kategori.
 | Retrospill | 11 |
 | Retro synthwave | 6 |
 
-Noen få shadere kan ikke vises i nettleseren. De er merket **Ingen visning**, men koden kan fortsatt leses og kopieres.
+Shadere som bruker teksturer, skrifttyper eller lyd fra Shadertoy får genererte erstatninger, så resultatet kan se litt annerledes ut enn originalen.
 
 ## Avspilling
 

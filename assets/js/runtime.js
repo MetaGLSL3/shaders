@@ -99,8 +99,42 @@ ${channels}
       return texture;
     }
 
+    _image(size, data) {
+      const gl = this.gl;
+      return this._texture(gl.TEXTURE_2D, () => {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      });
+    }
+
+    _generated(kind) {
+      const gl = this.gl;
+      if (!this.media[kind]) {
+        gl.activeTexture(gl.TEXTURE0);
+        if (kind === 'cubemap') {
+          this.media[kind] = this._texture(gl.TEXTURE_CUBE_MAP, () => {
+            ShaderMedia.environment(128).forEach((face, i) => {
+              gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, face);
+            });
+            gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+          });
+        } else if (kind === 'font') {
+          this.media[kind] = this._texture(gl.TEXTURE_2D, () => {
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, ShaderMedia.font());
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.generateMipmap(gl.TEXTURE_2D);
+          });
+        } else {
+          this.media[kind] = this._image(512, ShaderMedia[kind](512));
+        }
+      }
+      return this.media[kind];
+    }
+
     _setupMedia() {
       const gl = this.gl;
+      this.media = {};
       this.keyboardTexture = this._texture(gl.TEXTURE_2D, () => {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 3, 0, gl.RED, gl.UNSIGNED_BYTE, this.keys);
       });
@@ -111,13 +145,6 @@ ${channels}
       this.noise2d = this._texture(gl.TEXTURE_2D, () => {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise(256 * 256 * 4));
         gl.generateMipmap(gl.TEXTURE_2D);
-      });
-      this.noiseCube = this._texture(gl.TEXTURE_CUBE_MAP, () => {
-        const face = noise(64 * 64 * 4);
-        for (let i = 0; i < 6; i++) {
-          gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, 64, 64, 0, gl.RGBA, gl.UNSIGNED_BYTE, face);
-        }
-        gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
       });
       this.noise3d = this._texture(gl.TEXTURE_3D, () => {
         gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 32, 32, 32, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise(32 * 32 * 32 * 4));
@@ -360,12 +387,12 @@ ${channels}
       this._draw(time, frameDelta, frameIndex);
     }
 
-    _updateMedia() {
+    _updateMedia(time) {
       const gl = this.gl;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.keyboardTexture);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 3, gl.RED, gl.UNSIGNED_BYTE, this.keys);
-      if (!this.audio) this.audioData.fill(0);
+      if (!this.audio) ShaderMedia.signal(time, this.audioData);
       else {
         const { analyser, spectrum, wave } = this.audio;
         analyser.getByteFrequencyData(spectrum);
@@ -388,7 +415,9 @@ ${channels}
       }
       if (input.kind === 'keyboard') return [gl.TEXTURE_2D, this.keyboardTexture, 256, 3, 1];
       if (input.kind === 'music' || input.kind === 'musicstream' || input.kind === 'mic') return [gl.TEXTURE_2D, this.audioTexture, 512, 2, 1];
-      if (input.kind === 'cubemap') return [gl.TEXTURE_CUBE_MAP, this.noiseCube, 64, 64, 1];
+      if (input.kind === 'cubemap') return [gl.TEXTURE_CUBE_MAP, this._generated('cubemap'), 128, 128, 1];
+      if (input.kind === 'font') return [gl.TEXTURE_2D, this._generated('font'), 1024, 1024, 1];
+      if (input.kind === 'rock' || input.kind === 'clouds') return [gl.TEXTURE_2D, this._generated(input.kind), 512, 512, 1];
       if (input.kind === 'volume') return [gl.TEXTURE_3D, this.noise3d, 32, 32, 32];
       return [gl.TEXTURE_2D, this.noise2d, 256, 256, 1];
     }
@@ -399,7 +428,7 @@ ${channels}
       const { width, height } = this.canvas;
       const now = new Date();
       const seconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000;
-      this._updateMedia();
+      this._updateMedia(time);
 
       gl.viewport(0, 0, width, height);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
@@ -426,8 +455,8 @@ ${channels}
           gl.bindTexture(gl.TEXTURE_2D, null);
           gl.bindSampler(i, null);
         }
-        for (const input of pass.inputs) {
-          const [target, texture, w, h, d] = this._channel(input);
+        const channels = pass.inputs.map(input => [input, this._channel(input)]);
+        for (const [input, [target, texture, w, h, d]] of channels) {
           gl.activeTexture(gl.TEXTURE0 + input.channel);
           gl.bindTexture(target, texture);
           gl.bindSampler(input.channel, input.sampler);

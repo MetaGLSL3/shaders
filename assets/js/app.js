@@ -48,9 +48,10 @@
   function warningsFor(shader) {
     const list = new Set();
     for (const input of shader.passes.flatMap(p => p.inputs)) {
-      if (input.kind === 'buffer' || input.kind === 'keyboard') continue;
-      if (/music|mic/.test(input.kind)) list.add('Musikk: last inn en lokal lydfil med lydknappen.');
-      else list.add('Shadertoy-medier er ikke med i filen og er erstattet med tilfeldig støy.');
+      if (input.kind === 'buffer') continue;
+      if (input.kind === 'keyboard') { list.add('Klikk på bildet og bruk tastaturet.'); continue; }
+      if (/music|mic/.test(input.kind)) list.add('Musikk: et demosignal brukes til du laster inn en lydfil med lydknappen.');
+      else list.add('Shadertoy-medier er erstattet med genererte teksturer.');
     }
     if (shader.skipped) list.add('Noen passeringer (Sound eller Cubemap) støttes ikke.');
     return [...list];
