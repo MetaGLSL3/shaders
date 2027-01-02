@@ -1,6 +1,6 @@
 # Shadertoy-eksempler
 
-Et bibliotek med 382 GLSL-shadere som du kan se, lese og kopiere rett i nettleseren.
+Et bibliotek med 553 GLSL-shadere som du kan se, lese og kopiere rett i nettleseren.
 
 **[Åpne nettstedet](https://metaglsl3.github.io/shaders/)**
 
@@ -22,7 +22,7 @@ Bruk søkefeltet til å finne en shader etter navn, nummer eller kategori.
 | Kategori | Antall |
 | --- | ---: |
 | Raymarching | 186 |
-| Diverse | 62 |
+| Diverse | 233 |
 | Tunneler | 56 |
 | Verdensrommet | 42 |
 | Vann | 19 |
