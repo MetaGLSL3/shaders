@@ -66,6 +66,12 @@
     }
 
     if (!passes.some(p => p.type === 'image')) throw new Error('Filen har ingen Image-passering.');
+    const outputIds = new Set(passes.map(p => p.outputId).filter(Boolean));
+    for (const pass of passes) {
+      for (const input of pass.inputs) {
+        if (outputIds.has(input.id)) input.kind = 'buffer';
+      }
+    }
     passes.sort((a, b) => PASS_ORDER.indexOf(a.name) - PASS_ORDER.indexOf(b.name));
 
     const key = info.id || hashText(common + passes.map(p => p.code).join('\n'));
