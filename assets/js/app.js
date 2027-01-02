@@ -53,6 +53,9 @@
       if (/music|mic/.test(input.kind)) list.add('Musikk: et demosignal brukes til du laster inn en lydfil med lydknappen.');
       else list.add('Shadertoy-medier er erstattet med genererte teksturer.');
     }
+    if (shader.passes.some(p => p.type === 'sound')) list.add('Lydpassering støttes som kildekode, men avspilles ikke.');
+    if (shader.passes.some(p => p.type === 'cubemap')) list.add('Cubemap-passering renderes internt.');
+    if (shader.passes.some(p => p.type === 'volume')) list.add('Volum-passering renderes internt.');
     if (shader.skipped) list.add('Noen passeringer (Sound eller Cubemap) støttes ikke.');
     return [...list];
   }
@@ -282,7 +285,7 @@
     el.status.textContent = 'Klar';
     el.info.textContent = [shader.author && `av ${shader.author}`, ...warningsFor(shader)].filter(Boolean).join(' · ');
     el.copy.disabled = false;
-    el.audio.hidden = !shader.passes.some(p => p.inputs.some(i => /music|mic/.test(i.kind)));
+    el.audio.hidden = !shader.passes.some(p => p.type === 'sound' || p.inputs.some(i => /music|mic/.test(i.kind)));
     el.tabs.replaceChildren(...sources(shader).map((s, i) => {
       const tab = node('button', 'tab', s.name);
       tab.setAttribute('role', 'tab');
@@ -397,7 +400,13 @@
     el.play.addEventListener('click', () => runtime.play());
     el.pause.addEventListener('click', () => runtime.pause());
     el.reset.addEventListener('click', () => runtime.reset());
-    el.audio.addEventListener('click', () => el.audioInput.click());
+    el.audio.addEventListener('click', () => {
+      if (current && current.passes.some(p => p.type === 'sound')) {
+        runtime.playSoundPass().catch(err => toast(`Lyd: ${err.message}`));
+      } else {
+        el.audioInput.click();
+      }
+    });
     el.audioInput.addEventListener('change', () => {
       const file = el.audioInput.files[0];
       if (file && runtime) runtime.setAudio(file).catch(err => toast(`Lyd: ${err.message}`));

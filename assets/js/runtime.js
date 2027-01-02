@@ -12,6 +12,41 @@ void main() {
 }
 `;
 
+  const CUBEMAP_FOOTER = `
+  uniform int iCubeFace;
+  void main() {
+      vec2 uv = gl_FragCoord.xy / iResolution.xy * 2.0 - 1.0;
+      vec3 direction;
+      if (iCubeFace == 0) direction = vec3(1.0, uv.y, -uv.x);
+      else if (iCubeFace == 1) direction = vec3(-1.0, uv.y, uv.x);
+      else if (iCubeFace == 2) direction = vec3(uv.x, 1.0, -uv.y);
+      else if (iCubeFace == 3) direction = vec3(uv.x, -1.0, uv.y);
+      else if (iCubeFace == 4) direction = vec3(uv.x, uv.y, 1.0);
+      else direction = vec3(-uv.x, uv.y, -1.0);
+      vec4 color = vec4(0.0);
+      mainCubemap(color, gl_FragCoord.xy, vec3(0.0), normalize(direction));
+      shadertoyFragColor = color;
+  }
+  `;
+
+  const VOLUME_FOOTER = `
+  uniform int iVolumeSlice;
+  void main() {
+      vec4 color = vec4(0.0);
+      mainVoxel(color, vec3(gl_FragCoord.xy / iResolution.xy, (float(iVolumeSlice) + 0.5) / iResolution.z));
+      shadertoyFragColor = color;
+  }
+  `;
+
+  const SOUND_FOOTER = `
+  uniform int iSoundOffset;
+  void main() {
+      int sampleIndex = iSoundOffset + int(gl_FragCoord.x);
+      vec2 sound = mainSound(sampleIndex, float(sampleIndex) / iSampleRate);
+      shadertoyFragColor = vec4(sound, 0.0, 1.0);
+  }
+  `;
+
   function samplerType(kind) {
     if (kind === 'cubemap') return 'samplerCube';
     if (kind === 'volume') return 'sampler3D';
@@ -197,6 +232,7 @@ ${channels}
     }
 
     async setAudio(file) {
+      this.stopSoundPass();
       if (this.audio) {
         this.audio.element.pause();
         URL.revokeObjectURL(this.audio.element.src);
@@ -216,6 +252,61 @@ ${channels}
       if (this.playing) await element.play();
     }
 
+    stopSoundPass() {
+      if (!this.soundSource) return;
+      try { this.soundSource.stop(); } catch (err) {}
+      this.soundSource = null;
+    }
+
+    async playSoundPass(duration = 30) {
+      const pass = this.passes.find(p => p.type === 'sound');
+      if (!pass) throw new Error('Denne shaderen har ingen lydpassering.');
+      const gl = this.gl;
+      const sampleRate = 44100;
+      const blockSize = 512;
+      const total = sampleRate * duration;
+      const left = new Float32Array(total);
+      const right = new Float32Array(total);
+      const texture = gl.createTexture();
+      const framebuffer = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, blockSize, 1);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      gl.viewport(0, 0, blockSize, 1);
+      gl.useProgram(pass.program);
+      gl.uniform3f(pass.uniforms.iResolution, blockSize, 1, 1);
+      gl.uniform1f(pass.uniforms.iSampleRate, sampleRate);
+      gl.uniform1i(pass.uniforms.iFrame, 0);
+      const pixels = new Float32Array(blockSize * 4);
+
+      for (let offset = 0; offset < total; offset += blockSize) {
+        gl.uniform1i(pass.uniforms.iSoundOffset, offset);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.readPixels(0, 0, blockSize, 1, gl.RGBA, gl.FLOAT, pixels);
+        const count = Math.min(blockSize, total - offset);
+        for (let i = 0; i < count; i++) {
+          left[offset + i] = pixels[i * 4];
+          right[offset + i] = pixels[i * 4 + 1];
+        }
+        if ((offset / blockSize) % 32 === 31) await new Promise(resolve => setTimeout(resolve, 0));
+      }
+
+      gl.deleteFramebuffer(framebuffer);
+      gl.deleteTexture(texture);
+      const context = new AudioContext();
+      const audioBuffer = context.createBuffer(2, total, sampleRate);
+      audioBuffer.copyToChannel(left, 0);
+      audioBuffer.copyToChannel(right, 1);
+      const source = context.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(context.destination);
+      source.loop = true;
+      source.start();
+      this.soundSource = source;
+      this.soundContext = context;
+    }
+
     _compile(type, source, label) {
       const gl = this.gl;
       const shader = gl.createShader(type);
@@ -229,13 +320,17 @@ ${channels}
       return shader;
     }
 
-    _program(code, common, inputs, label) {
+    _program(code, common, inputs, label, type) {
       const gl = this.gl;
       const vertex = this._compile(gl.VERTEX_SHADER, VERTEX_SRC, label);
       const head = header(inputs) + (common ? common + '\n' : '');
       let fragment;
+      const footer = type === 'cubemap' ? CUBEMAP_FOOTER
+        : type === 'volume' ? VOLUME_FOOTER
+          : type === 'sound' ? SOUND_FOOTER
+            : FOOTER;
       try {
-        fragment = this._compile(gl.FRAGMENT_SHADER, `${head}#line 1\n${code.replace(BUILTIN_UNIFORM, '')}\n${FOOTER}`, label);
+        fragment = this._compile(gl.FRAGMENT_SHADER, `${head}#line 1\n${code.replace(BUILTIN_UNIFORM, '')}\n${footer}`, label);
       } catch (err) {
         gl.deleteShader(vertex);
         throw err;
@@ -281,6 +376,40 @@ ${channels}
       return { texture, framebuffer };
     }
 
+    _cubemapTarget(float32) {
+      const gl = this.gl;
+      const size = 128;
+      const format = !this.floatColor ? gl.RGBA8 : float32 ? gl.RGBA32F : gl.RGBA16F;
+      const texture = this._texture(gl.TEXTURE_CUBE_MAP, () => {
+        gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, format, size, size);
+      });
+      const framebuffers = [];
+      for (let face = 0; face < 6; face++) {
+        const framebuffer = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, texture, 0);
+        framebuffers.push(framebuffer);
+      }
+      return { texture, framebuffers };
+    }
+
+    _volumeTarget(float32) {
+      const gl = this.gl;
+      const size = 128;
+      const format = !this.floatColor ? gl.RGBA8 : float32 ? gl.RGBA32F : gl.RGBA16F;
+      const texture = this._texture(gl.TEXTURE_3D, () => {
+        gl.texStorage3D(gl.TEXTURE_3D, 1, format, size, size, size);
+      });
+      const framebuffers = [];
+      for (let slice = 0; slice < size; slice++) {
+        const framebuffer = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, slice);
+        framebuffers.push(framebuffer);
+      }
+      return { texture, framebuffers };
+    }
+
     load(project) {
       this.unload();
       const gl = this.gl;
@@ -289,7 +418,7 @@ ${channels}
       const float32 = this.floatColor && this.floatLinear && !mipmap;
       try {
         for (const source of project.passes) {
-          const program = this._program(source.code, project.common, source.inputs || [], source.name);
+          const program = this._program(source.code, project.common, source.inputs || [], source.name, source.type);
           const pass = {
             type: source.type,
             outputId: source.outputId,
@@ -298,11 +427,13 @@ ${channels}
             inputs: (source.inputs || []).map(i => Object.assign({ sampler: this._sampler(i) }, i)),
             uniforms: {}
           };
-          for (const name of ['iResolution', 'iTime', 'iTimeDelta', 'iFrameRate', 'iFrame', 'iMouse', 'iDate', 'iSampleRate', 'iChannelTime', 'iChannelResolution', 'iChannel0', 'iChannel1', 'iChannel2', 'iChannel3']) {
+          for (const name of ['iResolution', 'iTime', 'iTimeDelta', 'iFrameRate', 'iFrame', 'iMouse', 'iDate', 'iSampleRate', 'iChannelTime', 'iChannelResolution', 'iCubeFace', 'iVolumeSlice', 'iSoundOffset', 'iChannel0', 'iChannel1', 'iChannel2', 'iChannel3']) {
             pass.uniforms[name] = gl.getUniformLocation(program, name);
           }
           this.passes.push(pass);
           if (pass.type === 'buffer') pass.targets = [this._target(float32), this._target(float32)];
+          else if (pass.type === 'cubemap') pass.targets = [this._cubemapTarget(float32)];
+          else if (pass.type === 'volume') pass.targets = [this._volumeTarget(float32)];
         }
       } catch (err) {
         this.unload();
@@ -320,7 +451,8 @@ ${channels}
         for (const input of pass.inputs) gl.deleteSampler(input.sampler);
         for (const target of pass.targets || []) {
           gl.deleteTexture(target.texture);
-          gl.deleteFramebuffer(target.framebuffer);
+          if (target.framebuffer) gl.deleteFramebuffer(target.framebuffer);
+          for (const framebuffer of target.framebuffers || []) gl.deleteFramebuffer(framebuffer);
         }
       }
       this.passes = [];
@@ -407,6 +539,13 @@ ${channels}
     _channel(input) {
       const gl = this.gl;
       const { width, height } = this.canvas;
+      const internal = this.passes.find(p => p.targets && p.outputId === input.id);
+      if (internal) {
+        const target = internal.targets[0];
+        if (internal.type === 'cubemap') return [gl.TEXTURE_CUBE_MAP, target.texture, 128, 128, 1];
+        if (internal.type === 'volume') return [gl.TEXTURE_3D, target.texture, 128, 128, 128];
+        return [gl.TEXTURE_2D, target.texture, width, height, 1];
+      }
       if (input.kind === 'buffer') {
         const source = this.passes.find(p => p.targets && p.outputId === input.id);
         return source
@@ -438,8 +577,13 @@ ${channels}
       for (const pass of this.passes) {
         const u = pass.uniforms;
         gl.useProgram(pass.program);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, pass.targets ? pass.targets[1].framebuffer : null);
-        gl.uniform3f(u.iResolution, width, height, 1);
+        if (pass.type === 'sound') continue;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, pass.type === 'buffer' ? pass.targets[1].framebuffer : null);
+        const passWidth = pass.type === 'cubemap' || pass.type === 'volume' ? 128 : width;
+        const passHeight = pass.type === 'cubemap' || pass.type === 'volume' ? 128 : height;
+        const passDepth = pass.type === 'volume' ? 128 : 1;
+        gl.viewport(0, 0, passWidth, passHeight);
+        gl.uniform3f(u.iResolution, passWidth, passHeight, passDepth);
         gl.uniform1f(u.iTime, time);
         gl.uniform1f(u.iTimeDelta, delta);
         gl.uniform1f(u.iFrameRate, delta ? 1 / delta : 60);
@@ -464,9 +608,25 @@ ${channels}
         }
         for (let i = 0; i < 4; i++) gl.uniform1i(u[`iChannel${i}`], i);
         gl.uniform3fv(u.iChannelResolution, resolutions);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (pass.type === 'cubemap') {
+          const target = pass.targets[0];
+          for (let face = 0; face < 6; face++) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffers[face]);
+            gl.uniform1i(u.iCubeFace, face);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+        } else if (pass.type === 'volume') {
+          const target = pass.targets[0];
+          for (let slice = 0; slice < passDepth; slice++) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffers[slice]);
+            gl.uniform1i(u.iVolumeSlice, slice);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+        } else {
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
 
-        if (pass.targets) {
+        if (pass.type === 'buffer') {
           pass.targets.reverse();
           if (pass.mipmap) {
             gl.activeTexture(gl.TEXTURE0);

@@ -1,5 +1,5 @@
 (function (global) {
-  const PASS_ORDER = ['Buffer A', 'Buffer B', 'Buffer C', 'Buffer D', 'Image'];
+  const PASS_ORDER = ['Buffer A', 'Buffer B', 'Buffer C', 'Buffer D', 'Cube A', 'Volume A', 'Image', 'Sound'];
   const OUTPUT_LETTERS = { '4dXGR8': 'A', 'XsXGR8': 'B', '4sXGR8': 'C', 'XdfGR8': 'D' };
 
   function stripComments(source) {
@@ -49,10 +49,7 @@
         common += (common ? '\n' : '') + code;
         continue;
       }
-      if (pass.type !== 'image' && pass.type !== 'buffer') {
-        skipped = true;
-        continue;
-      }
+      if (!['image', 'buffer', 'cubemap', 'volume', 'sound'].includes(pass.type)) continue;
       const outputId = pass.outputs && pass.outputs[0] ? String(pass.outputs[0].id) : '';
       let name = 'Image';
       if (pass.type === 'buffer') {
@@ -61,15 +58,21 @@
           || 'ABCD'[buffers];
         buffers++;
         name = `Buffer ${letter}`;
+      } else if (pass.type === 'cubemap') {
+        name = 'Cube A';
+      } else if (pass.type === 'volume') {
+        name = 'Volume A';
+      } else if (pass.type === 'sound') {
+        name = 'Sound';
       }
       passes.push({ name, type: pass.type, code, outputId, inputs: (pass.inputs || []).map(parseInput) });
     }
 
     if (!passes.some(p => p.type === 'image')) throw new Error('Filen har ingen Image-passering.');
-    const outputIds = new Set(passes.map(p => p.outputId).filter(Boolean));
+    const outputTypes = new Map(passes.filter(p => p.outputId).map(p => [p.outputId, p.type]));
     for (const pass of passes) {
       for (const input of pass.inputs) {
-        if (outputIds.has(input.id)) input.kind = 'buffer';
+        if (outputTypes.has(input.id)) input.kind = outputTypes.get(input.id);
       }
     }
     passes.sort((a, b) => PASS_ORDER.indexOf(a.name) - PASS_ORDER.indexOf(b.name));
